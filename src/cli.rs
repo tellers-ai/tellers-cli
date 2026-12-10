@@ -2,6 +2,7 @@ use clap::{Parser, Subcommand};
 
 use crate::commands::asset::AssetArgs;
 use crate::commands::project::ProjectArgs;
+use crate::commands::record::RecordArgs;
 use crate::commands::task::TaskArgs;
 use crate::commands::upload::UploadArgs;
 
@@ -67,6 +68,9 @@ pub enum Command {
     Update,
     Asset(AssetArgs),
     Project(ProjectArgs),
+    /// Record the screen (and optionally audio) to a video file, then
+    /// optionally upload it to Tellers.
+    Record(RecordArgs),
     Task(TaskArgs),
     Upload(UploadArgs),
 }

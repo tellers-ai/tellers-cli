@@ -4,5 +4,6 @@ pub mod asset;
 pub mod auth;
 pub mod project;
 pub mod prompt;
+pub mod record;
 pub mod task;
 pub mod upload;

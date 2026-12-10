@@ -136,6 +136,34 @@ tellers upload /path/to/media_folder
 
 Files ≥ 100 MiB use a **multipart S3 upload**: the file is read and sent 50 MiB at a time, each part to a URL fetched just before it is sent (and fetched again for a retry), then the upload is completed. Smaller files use a single presigned PUT.
 
+### Record Command
+
+Record the screen to a video file, optionally with audio, and optionally upload it:
+
+```bash
+tellers record                              # until Enter or Ctrl-C → tellers-recording-<UTC time>.mp4
+tellers record -d 30 -o demo.mp4            # 30 seconds
+tellers record --codec prores -o demo.mov   # ProRes 422 HQ, for editing
+tellers record --region 1280x720+0+0        # part of the screen (WxH+X+Y, in captured pixels)
+tellers record --audio 0                    # with an audio input (see --list-devices)
+tellers record --upload --in-app-path Recordings   # upload to Tellers, then delete the local file (--keep to keep it)
+tellers record --list-devices
+```
+
+| Flag | Description |
+|------|-------------|
+| `-o, --output <FILE>` | File to write. Default `tellers-recording-<UTC timestamp>.mp4` (`.mov` for ProRes) in the current directory. |
+| `-d, --duration <SECONDS>` | Stop after this long. Without it, recording runs until Enter or Ctrl-C. |
+| `--fps <N>` | Frames per second (default 30). |
+| `--display <N>` | Display to record, from 0 (macOS). |
+| `--region <WxH+X+Y>` | Record a region only. On a Retina display the numbers are physical pixels (twice the points). |
+| `--audio <DEVICE>` | Also record audio: an AVFoundation device index or name (macOS), a DirectShow device name (Windows), a PulseAudio source or `default` (Linux). |
+| `--codec h264\|prores` | H.264 in MP4 (default) or ProRes 422 HQ in MOV. |
+| `--force` | Replace the output file if it exists. |
+| `--upload` | Upload the recording once written (same as `tellers upload <file>`). With `--in-app-path`, and `--keep` to keep the local file. |
+
+Capture goes through ffmpeg: AVFoundation on macOS, GDI on Windows, X11 on Linux (Wayland sessions are not supported). Every way of stopping (Enter, Ctrl-C, `--duration`) lets ffmpeg finish the file, so it stays playable. Recording starts about a second after the command, while the capture device opens. On macOS the terminal app needs **Screen Recording** permission (and **Microphone** for `--audio`) in System Settings → Privacy & Security; without it, `--list-devices` shows no screen.
+
 ### Asset Download Command
 
 Download a video asset using its asset ID:

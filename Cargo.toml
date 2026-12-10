@@ -10,7 +10,7 @@ repository = "https://github.com/tellers-oss/tellers-cli"
 tellers_api_client = { path = "generated/tellers_api_client", default-features = false, features = [
     "rustls-tls",
 ] }
-tokio = { version = "1", features = ["rt-multi-thread", "macros"] }
+tokio = { version = "1", features = ["rt-multi-thread", "macros", "signal"] }
 clap = { version = "4.5", features = ["derive", "env"] }
 ratatui = "0.29"
 crossterm = "0.28"

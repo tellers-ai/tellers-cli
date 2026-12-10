@@ -94,6 +94,12 @@ fn main() {
                 }
             }
         }
+        Some(cli::Command::Record(record_args)) => {
+            if let Err(error) = commands::record::run(record_args) {
+                eprintln!("error: {}", error);
+                std::process::exit(1);
+            }
+        }
         Some(cli::Command::Task(task_args)) => {
             if let Err(error) = commands::task::run(task_args) {
                 eprintln!("error: {}", error);
