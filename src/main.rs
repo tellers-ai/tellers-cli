@@ -101,11 +101,12 @@ fn main() {
             }
         }
         Some(cli::Command::Upload(upload_args)) => {
+            let command = upload_args.into_command();
             let suppress_plain_error = matches!(
-                &upload_args.command,
+                &command,
                 commands::upload::UploadCommand::Upload(args) if args.machine_readable
             );
-            if let Err(error) = commands::upload::run(upload_args) {
+            if let Err(error) = commands::upload::run(command) {
                 if !suppress_plain_error {
                     eprintln!("error: {}", error);
                 }

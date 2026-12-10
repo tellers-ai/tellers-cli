@@ -1,199 +1,122 @@
-# tellers-cli
+# Tellers CLI — AI video editing from your terminal
 
-Tellers CLI to interact with `tellers.ai` from the terminal.
+Describe a video edit in plain English, upload a folder of footage, or render a project to MP4 with the Tellers command-line tool. Use it to cut a social teaser with AI, ingest a shoot from a shell script, or hand an editable timeline and its media to a post-production team.
 
-## Installation
+[Install](#install-tellers-cli) · [Start an editing chat](#edit-a-video-with-a-prompt) · [Upload footage](#batch-upload-video-audio-and-images) · [Export MP4 and OpenTimelineIO](#export-mp4-and-opentimelineio) · [Automate with JSON](#automate-video-workflows-with-json)
 
-### Homebrew (macOS and Linux)
+## Install Tellers CLI
+
+On macOS or Linux, install with Homebrew and sign in with your Tellers account. The login opens in your browser and saves a session for future commands.
 
 ```bash
 brew install tellers-ai/tellers/tellers
-```
-
-### Build from source
-
-```bash
-# Generate the client crate
-scripts/generate_api.sh
-
-# Build the CLI
-cargo build --release
-```
-
-Set your API key:
-
-```bash
-export TELLERS_API_KEY=sk_...
-```
-
-Or sign in with your Tellers account. This opens `auth.tellers.ai` in your
-browser, completes a PKCE login through a local callback, and saves a
-refreshable session for subsequent commands:
-
-```bash
 tellers login
-tellers logout
 ```
 
-The session is stored in the platform configuration directory with owner-only
-permissions. Access tokens are refreshed automatically before commands run;
-the API-key environment variable remains supported for backwards compatibility.
+Prebuilt binaries are also available for macOS, Linux, and Windows. Extract the archive for your platform and put the executable on your PATH. [GitHub Releases](https://github.com/tellers-ai/tellers-cli/releases/latest)
 
-Optional:
+## Edit a video with a prompt
+
+After signing in, run `tellers` with an editing prompt. The agent streams its response, then leaves you at a `You:` prompt. Type your next edit there to keep working on the same project.
 
 ```bash
-export TELLERS_API_BASE=https://api.tellers.ai
+tellers "Cut a 20-second night-train teaser using stock footage."
 ```
 
-## Staying up to date
+![Illustrative Tellers CLI session showing browser sign-in, a streamed first cut, and a follow-up that changes the opening shot and trims the outro](docs/assets/cli-chat.gif)
 
-`tellers` checks GitHub for a newer release at most once a day and prints an
-upgrade hint on stderr (`brew upgrade tellers` for Homebrew installs). The check
-has a 2-second timeout and never fails a command. It is skipped in CI, when stderr
-is not a terminal, or when `TELLERS_NO_UPDATE_CHECK=1` is set.
+Try a follow-up like “Open on a close-up and trim the outro to two seconds.” Press Ctrl-D when you’re done.
 
-Check right away:
+**Save the finished edit as an MP4.** Add `--export-to` to have the agent edit and render the project, then download the video to a local folder.
 
 ```bash
-tellers update
+tellers --export-to ./renders --export-rendition 1080p \
+  "Make a 15-second teaser from stock footage of night trains.
+Name the project Station After Dark."
 ```
 
-## Usage
+![Example Tellers CLI prompt-to-MP4 workflow showing prompt approval and the downloaded video path](docs/assets/prompt-to-mp4.gif)
 
-### Chat / Prompt
+The CLI shows the full prompt for approval and saves the export as `./renders/Station After Dark.mp4` if the project uses that name. `--export-to` was added after v0.0.5 and is available when you [build from source](#build-from-source).
 
-Run a prompt against the Tellers agent:
+## Batch upload video, audio, and images
 
-- **`tellers "prompt"`** — Streams the response and starts a minimal REPL (reply in the terminal; Ctrl-C to exit).
-- **`tellers --background "prompt"`** — Single request, no REPL; prints the agent's answer as text (or the JSON result when using `--json-response`).
-- **`tellers --full-auto --background "prompt"`** — Same as `--background` with full-auto behavior.
-
-**Prompt options:**
-
-| Flag | Description |
-|------|-------------|
-| `--no-interaction` | Single response only, no REPL. With `--export-to`, also sends without asking to confirm the full prompt (needed when stdin is not a terminal). |
-| `--json-response` | Output the turn's result as JSON (`status`, `chat_id`, `projects`, `assets`, `message`), from `GET /agent/chat/{id}/result` (no interaction implied). |
-| `--export-to <DIR>` | Make the agent finish the job on its own, export each project it built to MP4, and download each to `DIR/<project name>.mp4` (no interaction implied). See below. |
-| `--export-rendition <RES>` | Rendition(s) for `--export-to` (`360p`…`4k`, repeat or comma-separate). Default `1080p`. |
-| `--export-force` | Replace existing files in the `--export-to` directory (otherwise `<name> (2).mp4`, …). |
-| `--tool <TOOL_ID>` | Enable a tool (repeat for multiple). Omit to use default tools from settings. |
-| `--llm-model <MODEL>` | LLM model (e.g. `gpt-5.4-2026-03-05`). |
-| `--interactive`, `-i` | Interactively set options: JSON response (y/N), no interaction (y/N), tool selection (checkbox list), and LLM model (list). |
-
-**Examples:**
+Point Tellers at a file or a folder from your shoot. A dry run scans the media locally and reports file counts and total video and audio durations. Have `ffprobe` (included with FFmpeg) on your PATH to read durations.
 
 ```bash
-# Streamed chat with REPL
-tellers "Generate a video, with cats"
-
-# Single response, no follow-up
-tellers --no-interaction "Generate a video, with stock footage video of cats"
-
-# JSON endpoint: only the last JSON result is printed
-tellers --json-response "Generate a video, with stock footage video of cats"
-
-# Prompt → project → MP4 on disk, in one command
-tellers --export-to ./renders "Search a stock video of ocean waves at sunset and add the title 'Golden Hour'"
-
-# In 720p, without the REPL's streaming (prints the answer and saved paths)
-tellers --background --export-to ./renders --export-rendition 720p "Generate a video of cats"
-
-# Choose model and tools via flags
-tellers --llm-model gpt-5.4-2026-03-05 --tool tool_a --tool tool_b "Your prompt"
-
-# Interactive: prompts for JSON, no-interaction, checkbox list for tools, model picker
-tellers -i "Generate a video, with stock footage video of cats"
+tellers upload footage --dry-run
 ```
 
-**How `--export-to` works:** sign in once with `tellers login`. Before anything is sent, the CLI shows the full prompt (yours plus the instructions below) and asks `Is this prompt valid? Send it? [y/n]`. On yes, it sends the prompt and waits; on no, nothing is sent. The CLI appends instructions to your prompt telling the agent to do the request without asking questions, export each project it built with the export tool (waiting for the render), and end its answer with one line per project:
+![Tellers CLI dry run analyzing five media files and reporting video and audio durations](docs/assets/media-dry-run.gif)
 
-```
-TELLERS_EXPORT {"project_id": "…", "project_name": "Golden Hour", "asset_id": "…", "completed": true}
-```
-
-The turn streams as usual. Once it ends, the CLI reads those lines and downloads each export asset to `DIR/<project name>.mp4`. If the agent reports an export as not completed (or gives no asset), the CLI exports the project itself and downloads the result. With no `TELLERS_EXPORT` line, the command fails.
-
-**Interactive tool selection:** When you use `-i` and the settings include available tools, a TUI checkbox list is shown. Use **↑/↓** to move, **Space** to toggle, **a** to toggle all, **Enter** to confirm. Checkboxes are pre-set from each tool’s `enabled` field in the settings JSON (missing = enabled).
-
-### Upload Command
-
-Upload media files to Tellers:
+Upload MP4 and MOV files to a `campaign` folder in Tellers, keeping the subfolder structure under `footage`.
 
 ```bash
-tellers upload /path/to/media_folder
+tellers upload footage --in-app-path campaign --ext mp4 mov
 ```
 
-**Common flags:**
+Uploads run in parallel. Use `--parallel-uploads` to set the concurrency, or `--show-status-until-done` to keep the command open while Tellers processes the media. Files of 100 MiB or more use multipart uploads.
 
-- `--disable-description-generation` — Disable automatic time-based media description generation (enabled by default)
-- `--dry-run` — Analyze files without uploading
-- `--force-upload` — Upload files even if they were already uploaded
-- `--local-encoding` — Enable local encoding before upload
-- `--parallel-uploads <N>` — Number of parallel uploads (default: 4)
-- `--ext <EXT>` — Filter files by extension (e.g., `--ext mp4 --ext mov`)
-- `--in-app-path <PATH>` — Set the in-app path for uploaded files
+Use `tellers upload upload footage` on v0.0.5. Existing scripts can keep using that form with newer builds.
 
-Files ≥ 100 MiB use a **multipart S3 upload**: the file is read and sent 50 MiB at a time, each part to a URL fetched just before it is sent (and fetched again for a retry), then the upload is completed. Smaller files use a single presigned PUT.
-
-### Asset Download Command
-
-Download a video asset using its asset ID:
+**Recreate a folder tree.** Preview the Tellers folder paths first. Drop `--dry-run` when you’re ready to create the folders.
 
 ```bash
-tellers asset download <asset-id> --output /path/to/video.mp4
+tellers upload recreate-filesystem footage --in-app-path campaign --dry-run
 ```
 
-Use `--quality highest|lowest|original|480p|720p|1080p` to select a rendition. Existing files are protected by default; pass `--force` to replace one.
+![Tellers CLI previewing a folder tree with separate directories for music, B-roll, and interviews](docs/assets/folder-preview.gif)
 
-### Project Export Command
+## Export MP4 and OpenTimelineIO
 
-Render a project to MP4, wait for it, and download it:
+Use the project ID for an existing Tellers edit. Export an MP4 for delivery, an OpenTimelineIO (`.otio`) file for timeline interchange, or an `.otioz` bundle that includes the timeline and every referenced media file.
 
 ```bash
-tellers project export <project-id> --output video.mp4
+# Replace this with your Tellers project ID.
+PROJECT_ID="your-project-id"
+
+# Render, wait, and download a 1080p MP4.
+tellers project export "$PROJECT_ID" --rendition 1080p --output station-after-dark.mp4
+
+# Export the editable timeline with links to the media.
+tellers project export-otio "$PROJECT_ID" --output station-after-dark.otio
+
+# Bundle the timeline and its media for a post-production handoff.
+tellers project export-otio "$PROJECT_ID" --output station-after-dark.otioz
 ```
 
-`--download` (`-d`) saves to `<project-id>.mp4`; `--output` (`-o`) picks the path. Use `-r 720p,1080p` for renditions (default `1080p`) and `--force` to replace an existing file. Without `--download`/`--output`, the command only starts the export and prints `task_id` / `asset_id` (add `--wait` to wait for it).
+`project export --output` was added after v0.0.5. On v0.0.5, run `tellers project export "$PROJECT_ID" --wait` and download the resulting asset ID with `tellers asset download`.
 
-### Project OTIO Export Command
-
-Export a project timeline as OpenTimelineIO:
+To find media IDs in a Tellers folder and download a specific asset, run these commands.
 
 ```bash
-# Timeline JSON; clips point at presigned media URLs
-tellers project export-otio <project-id> --output timeline.otio
-
-# Self-contained bundle: timeline plus every referenced media file
-tellers project export-otio <project-id> --output timeline.otioz
+tellers asset list campaign/b-roll
+tellers asset download "your-asset-id" --quality original --output train-arrival.mp4
 ```
 
-- `--format otio|otioz` — Output format (inferred from the `--output` extension; defaults to `otio`)
-- `--rendition highest|lowest|original|480p|720p|1080p` — Media rendition referenced or bundled (default: `highest`)
-- `--presign-expires-in <SECONDS>` — Lifetime of presigned media URLs, 3600–604800 (default: 43200)
-- `--redirect-urls` — Use authenticated `/asset/url/{asset_id}` redirect links instead of presigned URLs (`otio` only)
-- `--force` — Replace an existing destination file
+## Automate video workflows with JSON
 
-An `.otioz` bundle follows the OpenTimelineIO layout (`version.txt`, `content.otio`, `media/`) with clip `target_url`s rewritten to `media/<asset-id>.<ext>`.
-
-## Implementation Notes
-
-- Argument parsing via Clap 4.x. See `clap` docs: [docs.rs/clap](https://docs.rs/clap/latest/clap/)
-- Minimal TUI via Ratatui. See `ratatui` site: [ratatui.rs](https://ratatui.rs/)
-- API client generated from OpenAPI spec using `openapi-generator`. See `scripts/generate_api.sh`.
-
-## Generate API client from OpenAPI
-
-Requires `openapi-generator`:
+Run a single agent turn and write its structured result to disk. The JSON includes the chat ID, status, message, and any project or asset references returned for the turn.
 
 ```bash
-brew install openapi-generator
+tellers --background --json-response \
+  "Make a 15-second teaser from the clips in campaign/b-roll." > result.json
 ```
 
-Spec location (update as needed): `src/tellers_api/openapi.tellers_public_api.yaml`
+In CI, pass `TELLERS_API_KEY` through your secret store. For an unattended MP4 export with `--export-to`, use `--background --no-interaction` to send the prompt immediately and wait for the output.
 
-Generate the client crate:
+## Build from source
+
+Install the Rust toolchain and OpenAPI Generator (CI uses 7.17.0), then generate the API client and build the binary.
 
 ```bash
+git clone https://github.com/tellers-ai/tellers-cli.git
+cd tellers-cli
 scripts/generate_api.sh
+cargo build --release --locked
+./target/release/tellers --help
 ```
+
+For the options supported by your installed version, run `tellers --help` or add `--help` to a subcommand, such as `tellers upload --help`.
+
+[Tellers.ai](https://tellers.ai) · [Changelog](CHANGELOG.md) · [Report an issue](https://github.com/tellers-ai/tellers-cli/issues)
