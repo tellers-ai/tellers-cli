@@ -37,14 +37,27 @@ use tellers_api_client::models::{
 };
 
 #[derive(Args, Debug)]
+#[command(args_conflicts_with_subcommands = true, subcommand_negates_reqs = true)]
 pub struct UploadArgs {
+    #[command(flatten)]
+    upload: Option<UploadCmdArgs>,
+
     #[command(subcommand)]
-    pub command: UploadCommand,
+    command: Option<UploadCommand>,
+}
+
+impl UploadArgs {
+    pub fn into_command(self) -> UploadCommand {
+        self.command.unwrap_or_else(|| {
+            UploadCommand::Upload(self.upload.expect("clap requires an upload path"))
+        })
+    }
 }
 
 #[derive(Subcommand, Debug)]
 pub enum UploadCommand {
-    /// Upload files from a path
+    // Keep tellers upload upload for existing scripts.
+    #[command(hide = true)]
     Upload(UploadCmdArgs),
     /// Recreate filesystem from a path
     RecreateFilesystem(RecreateFilesystemArgs),
@@ -72,15 +85,18 @@ pub struct UploadCmdArgs {
     #[arg(long)]
     pub preset: Option<Preset>,
 
+    /// Local file or directory to upload.
     pub path: String,
 
     #[arg(long)]
     pub in_app_path: Option<String>,
 
-    #[arg(long, env = "TELLERS_AUTH_BEARER")]
+    /// Bearer token override. Defaults to TELLERS_AUTH_BEARER or a saved login.
+    #[arg(long)]
     pub auth_bearer: Option<String>,
 
-    #[arg(long, env = "TELLERS_API_KEY")]
+    /// API key override. Defaults to TELLERS_API_KEY when set.
+    #[arg(long)]
     pub api_key: Option<String>,
 
     #[arg(long, default_value_t = false)]
@@ -187,8 +203,8 @@ fn matches_regex(file_path: &PathBuf, regex_patterns: &[Regex]) -> bool {
     regex_patterns.iter().any(|re| re.is_match(&path_str))
 }
 
-pub fn run(args: UploadArgs) -> Result<(), String> {
-    match args.command {
+pub fn run(command: UploadCommand) -> Result<(), String> {
+    match command {
         UploadCommand::Upload(cmd_args) => run_upload(cmd_args),
         UploadCommand::RecreateFilesystem(cmd_args) => run_recreate_filesystem(cmd_args),
     }

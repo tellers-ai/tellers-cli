@@ -68,6 +68,7 @@ pub enum Command {
     Asset(AssetArgs),
     Project(ProjectArgs),
     Task(TaskArgs),
+    /// Upload a local file or folder to Tellers.
     Upload(UploadArgs),
 }
 
@@ -82,5 +83,61 @@ impl Cli {
         let _ = cmd.print_help();
         println!();
         std::process::exit(0);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::commands::upload::UploadCommand;
+
+    #[test]
+    fn upload_accepts_a_path_with_or_without_the_legacy_subcommand() {
+        for prefix in [&["tellers", "upload"][..], &["tellers", "upload", "upload"]] {
+            let cli = Cli::try_parse_from(prefix.iter().copied().chain([
+                "shoot day",
+                "--dry-run",
+                "--ext",
+                "mp4",
+                "mov",
+                "--machine-readable",
+            ]))
+            .unwrap();
+            let Some(Command::Upload(args)) = cli.command else {
+                panic!("expected an upload command");
+            };
+            let UploadCommand::Upload(upload) = args.into_command() else {
+                panic!("expected a file upload");
+            };
+            assert_eq!(upload.path, "shoot day");
+            assert_eq!(upload.ext, ["mp4", "mov"]);
+            assert!(upload.dry_run);
+            assert!(upload.machine_readable);
+        }
+    }
+
+    #[test]
+    fn upload_still_accepts_recreate_filesystem() {
+        let cli = Cli::try_parse_from([
+            "tellers",
+            "upload",
+            "recreate-filesystem",
+            "footage",
+            "--dry-run",
+        ])
+        .unwrap();
+        let Some(Command::Upload(args)) = cli.command else {
+            panic!("expected an upload command");
+        };
+        assert!(matches!(
+            args.into_command(),
+            UploadCommand::RecreateFilesystem(_)
+        ));
+    }
+
+    #[test]
+    fn upload_requires_a_path() {
+        let err = Cli::try_parse_from(["tellers", "upload", "--dry-run"]).unwrap_err();
+        assert_eq!(err.kind(), clap::error::ErrorKind::MissingRequiredArgument);
     }
 }
